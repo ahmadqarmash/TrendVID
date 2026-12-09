@@ -26,6 +26,44 @@ export const ADS = {
   slot: '4003830709',
 };
 
+/**
+ * Adsterra (https://beta.publishers.adsterra.com) - runs alongside AdSense on the same pages.
+ * Only the two AdSense-safe formats are wired up: Direct Banner and Native Banner. Popunder,
+ * Social Bar and Interstitial are deliberately NOT supported here: they breach AdSense program
+ * policies and would put pub-7235869092973329 at risk.
+ *
+ * Nothing renders until a real value replaces a REPLACE_WITH... placeholder, so this is safe to
+ * ship before the Adsterra account is approved. Setup steps: docs/ADSTERRA.md.
+ *
+ * Like AdSense, Adsterra units never appear on a page that shows YouTube data
+ * (YouTube API Services Developer Policies III.G.1.d) - enforced by tests/policy.test.mjs.
+ */
+export const ADSTERRA = {
+  enabled: true,
+  /**
+   * Host serving the banner loader; Adsterra prints it in the snippet as
+   * `//www.highperformanceformat.com/<key>/invoke.js`. Change it only if your snippet differs.
+   */
+  bannerHost: 'www.highperformanceformat.com',
+  /**
+   * Direct Banner units. Create each one in Adsterra as 300x250 and paste only its `key` here.
+   * 300x250 is used for every placement on purpose: it fits a 360px phone and a desktop sidebar,
+   * so one unit covers both and no impression is ever requested for an ad nobody can see.
+   */
+  banners: {
+    inline: { key: 'REPLACE_WITH_ADSTERRA_BANNER_KEY_INLINE', width: 300, height: 250 },
+    side: { key: 'REPLACE_WITH_ADSTERRA_BANNER_KEY_SIDE', width: 300, height: 250 },
+  },
+  /**
+   * Native Banner. Its snippet is one async <script src> plus an empty <div id>; paste both,
+   * e.g. src '//pl12345678.profitableratecpm.com/aa/bb/cc/aabbcc.js' and id 'container-aabbcc'.
+   */
+  native: {
+    src: 'REPLACE_WITH_ADSTERRA_NATIVE_SRC',
+    containerId: 'REPLACE_WITH_ADSTERRA_NATIVE_CONTAINER_ID',
+  },
+};
+
 export const ANALYTICS = {
   enabled: true,
   id: 'G-28Y2VHF39E',
@@ -186,4 +224,29 @@ export function isPlaceholderUrl(url) {
 /** Affiliate programs with a real tracking link, optionally only those that fit a tool. */
 export function liveAffiliates(toolSlug = null) {
   return AFFILIATES.filter((a) => !isPlaceholderUrl(a.url) && (!toolSlug || a.fits.includes(toolSlug)));
+}
+
+/**
+ * Shapes Adsterra actually issues. Anything else (a whole pasted <script> tag, a typo) is treated
+ * as "not configured" rather than written into the page, so a bad paste can never inject markup.
+ */
+const ADSTERRA_KEY_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const ADSTERRA_SRC_RE = /^(?:https:)?\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9/._-]+\.js$/;
+
+/** A configured Adsterra banner for a placement, or null while its key is still a placeholder. */
+export function adsterraBanner(placement) {
+  if (!ADSTERRA.enabled) return null;
+  const unit = ADSTERRA.banners[placement];
+  if (!unit || isPlaceholderUrl(unit.key) || !ADSTERRA_KEY_RE.test(unit.key)) return null;
+  if (!/^[A-Za-z0-9.-]+$/.test(ADSTERRA.bannerHost)) return null;
+  return { ...unit, src: `//${ADSTERRA.bannerHost}/${unit.key}/invoke.js` };
+}
+
+/** The configured Adsterra Native Banner, or null while its snippet is still a placeholder. */
+export function adsterraNativeUnit() {
+  const { enabled, native } = ADSTERRA;
+  if (!enabled) return null;
+  if (isPlaceholderUrl(native.src) || !ADSTERRA_SRC_RE.test(native.src)) return null;
+  if (isPlaceholderUrl(native.containerId) || !ADSTERRA_KEY_RE.test(native.containerId)) return null;
+  return { ...native };
 }

@@ -5,16 +5,17 @@
  * API data must not carry ads, sponsorships or promotions. So every page declares `ads`:
  *   - tools, guides, about  -> ads: true  (no YouTube data on the page)
  *   - home + trending pages -> ads: false (and no affiliate links either)
+ * Both ad networks (AdSense and Adsterra) obey this rule.
  * tests/policy.test.mjs fails the build if a trending page ever renders an ad or affiliate link.
  */
-import { ADS, ANALYTICS, COUNTRIES, SITE, liveAffiliates } from '../config.js';
+import { ADS, ANALYTICS, COUNTRIES, SITE, adsterraBanner, adsterraNativeUnit, liveAffiliates } from '../config.js';
 import { dirFor, translator } from '../i18n.js';
 import { html, jsonLd, raw } from '../lib/html.js';
 import { truncate } from '../lib/format.js';
 import { TOOLS } from '../tools.js';
 import { icon, logoMark } from './icons.js';
 
-export const ASSET_VERSION = '4.1.0';
+export const ASSET_VERSION = '4.2.0';
 
 /** "/ar/tools/title-checker/" from ('ar', 'tools', 'title-checker'). */
 export function pathFor(lang, ...segments) {
@@ -35,6 +36,41 @@ export function adSlot(lang, { variant = '' } = {}) {
       <span class="ad-label">${t('adLabel')}</span>
       <ins class="adsbygoogle" style="display:block" data-ad-client="${ADS.client}" data-ad-slot="${ADS.slot}"
         data-ad-format="auto" data-full-width-responsive="true"></ins>
+    </aside>`;
+}
+
+/**
+ * One Adsterra Direct Banner, written exactly the way the dashboard's snippet does it: a global
+ * `atOptions` object followed by a *synchronous* loader that reads it and document.write()s the
+ * ad where the tag sits. Both scripts must stay non-async and in this order - running in document
+ * order is what lets several banners share that one global on the same page.
+ *
+ * Renders nothing until a real key is in config, and only ever on pages declared `ads: true`.
+ */
+export function adsterraSlot(lang, placement = 'inline') {
+  const unit = adsterraBanner(placement);
+  if (!unit) return '';
+  const t = translator(lang);
+  const options = JSON.stringify({
+    key: unit.key, format: 'iframe', height: unit.height, width: unit.width, params: {},
+  }).replace(/</g, '\\u003c');
+  return html`
+    <aside class="ad-slot ad-adsterra" style="--ad-w:${unit.width}px;--ad-h:${unit.height}px" aria-label="${t('adLabel')}">
+      <span class="ad-label">${t('adLabel')}</span>
+      <div class="ad-frame">${raw(`<script>window.atOptions = ${options};</script><script src="${unit.src}"></script>`)}</div>
+    </aside>`;
+}
+
+/** Adsterra Native Banner: one async loader plus the empty container it fills. */
+export function adsterraNative(lang) {
+  const unit = adsterraNativeUnit();
+  if (!unit) return '';
+  const t = translator(lang);
+  return html`
+    <aside class="ad-native" aria-label="${t('adLabel')}">
+      <span class="ad-label">${t('adLabel')}</span>
+      ${raw(`<script async data-cfasync="false" src="${unit.src}"></script>`)}
+      <div id="${unit.containerId}"></div>
     </aside>`;
 }
 

@@ -10,7 +10,7 @@ import { formatCompact, formatDate, formatRelative } from '../lib/format.js';
 import { TOOLS } from '../tools.js';
 import { PAGES, UPDATED } from '../content/static-pages.js';
 import { CATEGORY_ICONS, icon } from './icons.js';
-import { absoluteUrl, adSlot, affiliateBox, breadcrumbs, pathFor } from './layout.js';
+import { absoluteUrl, adSlot, adsterraNative, adsterraSlot, affiliateBox, breadcrumbs, pathFor } from './layout.js';
 
 const both = (...segments) => ({ ar: pathFor('ar', ...segments), en: pathFor('en', ...segments) });
 const ARAB_COUNT = 15; // COUNTRIES lists the Arab markets first
@@ -378,6 +378,7 @@ export function toolsIndexPage(lang, { siteUrl }) {
         <ul class="tool-bento">${TOOLS.map((tool, i) => toolCard(lang, tool, { featured: i === 0 }))}</ul>
         ${adSlot(lang)}
         ${affiliateBox(lang)}
+        ${adsterraNative(lang)}
       </div>`,
   };
 }
@@ -443,6 +444,7 @@ export function toolPage(lang, tool, { siteUrl }) {
             <h2 class="section-title">${t('faq')}</h2>
             ${faq.map(([q, a]) => html`<details><summary>${q}${icon('chevron', { size: 18 })}</summary><div class="faq-a"><p>${raw(a)}</p></div></details>`)}
           </section>
+          ${adsterraNative(lang)}
         </div>
         <aside class="tool-side">
           ${affiliateBox(lang, tool.slug)}
@@ -453,6 +455,7 @@ export function toolPage(lang, tool, { siteUrl }) {
               ${others.map((x) => html`<li><a href="${pathFor(lang, 'tools', x.slug)}"><span class="tool-icon">${icon(x.icon, { size: 18 })}</span>${x.name[lang]}</a></li>`)}
             </ul>
           </section>
+          ${adsterraSlot(lang, 'side')}
         </aside>
       </div>`,
   };
@@ -482,7 +485,7 @@ export function guidesIndexPage(lang, { siteUrl }) {
       })}
       <div class="wrap">
         ${guides.length
-          ? html`<ul class="guide-grid">${guides.map((g) => guideCard(lang, g))}</ul>${adSlot(lang)}`
+          ? html`<ul class="guide-grid">${guides.map((g) => guideCard(lang, g))}</ul>${adSlot(lang)}${adsterraSlot(lang, 'inline')}`
           : html`
             <div class="empty-hero" data-reveal>
               <span class="hero-icon">${icon('book', { size: 30 })}</span>
@@ -558,6 +561,7 @@ export function guidePage(lang, guide, { siteUrl }) {
             <h2 class="section-title">${t('relatedGuides')}</h2>
             <ul class="guide-grid">${related.map((g) => guideCard(lang, g))}</ul>
           </section>` : ''}
+        ${adsterraNative(lang)}
       </div>`,
   };
 }
@@ -590,6 +594,7 @@ export function staticPage(lang, key, { siteUrl }) {
           ${showUpdated ? html`<p class="fineprint">${t('updatedOn', formatDate(UPDATED, lang))}</p>` : ''}
         </article>
         ${key === 'about' ? adSlot(lang) : ''}
+        ${key === 'about' ? adsterraNative(lang) : ''}
       </div>`,
   };
 }

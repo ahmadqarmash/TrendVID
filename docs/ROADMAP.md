@@ -30,6 +30,10 @@ Saved 2026-11-03. Trending pages (including the home page) can never carry ads o
    (no sponsorships on posts containing YouTube trending data).
 6. **Ads growth** — AdSense now; at ~10k–50k monthly visits evaluate Ezoic / Mediavine Journey
    (check their current requirements first).
+7. **Adsterra** — wired up and shipped (banner + native only, alongside AdSense); needs the owner to
+   create the units and paste three values. Steps: `docs/ADSTERRA.md`. Adsterra approves fast and has
+   no traffic minimum, so it can earn before AdSense accepts the site. Social Bar / Popunder stay off:
+   they breach AdSense policy.
 
 Rough illustration, not a forecast: ~100k monthly views on tool/guide pages ≈ $200–500/month from
 ads alone, depending on audience country; affiliates and direct services can add as much or more.
@@ -39,3 +43,5 @@ ads alone, depending on audience country; affiliates and direct services can add
 - What to build first: new tools, the gear-guide template with Amazon links, or the
   "Advertise with us" + services pages.
 - New social-share image (`public/assets/img/og.png` still has the old branding).
+- Adsterra: owner to add the site, paste its ads.txt line and the three unit values
+  (`docs/ADSTERRA.md`). Until then the Adsterra slots render nothing.
