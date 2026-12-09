@@ -33,21 +33,35 @@ list has no technology or blog option, and the alternatives (Videohosts, Movies,
 Filehosts) would have placed the site among streaming and file-sharing inventory and drawn those
 advertisers to it.
 
-## 2. ads.txt (TODO)
+## 2. ads.txt - not needed
 
-Adsterra shows an `ads.txt` line under the website entry (⋮ menu). Paste it into
-`public/ads.txt`, replacing the commented `# adsterra.com, ...` line, and keep the Google line.
-Deploy, then confirm <https://trendvid.net/ads.txt> shows both. Adsterra re-checks within ~24h.
-Until this is done, the better-paying demand will not bid.
+Adsterra support, asked directly on 2026-12-10: "You won't find an ads.txt file in your Adsterra
+account. Our advertisers don't require it, so we don't provide one." The site row's
+`⋮` menu offers only About / Copy ID / Turn Statistics OFF / Move to Hidden, and no article in
+<https://help-publishers.adsterra.com> mentions ads.txt (their one ads.txt blog post is now a 404).
+Adsterra sells its own direct demand rather than reselling through RTB exchanges, so there is no
+seller line to authorise. `public/ads.txt` keeps only the Google line and records this.
+
+Do **not** invent a line like `adsterra.com, 6267189, DIRECT`. An ads.txt entry naming a seller
+that has not published a matching sellers.json record is worse than no entry at all.
 
 ## 3. The units (already created)
 
 Both were created with the website, from the *Add new Website* dialog. Only **Banner** and
 **Native Banner** were ticked; Popunder, Social Bar and Smartlink were left off on purpose.
 
-Only one banner size (300x250) is used, everywhere. It fits a 360px phone and a desktop sidebar
-alike, so a single unit serves every screen and no impression is ever requested for an ad the
-visitor cannot see - Adsterra counts that as invalid traffic.
+Only one banner size (300x250) is used, everywhere, because it fits a 360px phone and a desktop
+sidebar alike - one unit, one request, every screen.
+
+Adsterra's own guidance differs and is worth knowing. "Displaying Different Banners on Mobile and
+Desktop" states its banners are *not* responsive and endorses loading two units and hiding one by
+CSS media query, suggesting 728x90 for desktop and 320x50 for mobile. It gives no warning about
+the hidden unit counting against viewability or invalid traffic.
+
+Sticking with the single 300x250 anyway: the banner currently renders in the tool-page sidebar,
+where 728x90 would not fit, and that column stacks under the content on a phone, where 300x250
+still works. Revisit this only if a full-width in-content banner slot is added - then 728x90 +
+320x50 with Adsterra's media query would likely out-earn one 300x250.
 
 ## 4. The values in `src/config.js`
 
@@ -86,8 +100,10 @@ A value that is not a plain key or an `https://` URL on a real host is rejected 
 rendered, so a half-pasted snippet leaves an empty slot instead of injecting markup.
 
 `data-cfasync="false"` is added to the banner loader by `adsterraSlot()` and is **not optional**:
-the site is served from a Cloudflare Worker, and Rocket Loader would otherwise defer the script
-so its `document.write()` landed after parsing and blanked the page.
+the site is served from a Cloudflare Worker, and Rocket Loader would otherwise rewrite the tag to
+`type="text/rocketscript"` and defer it, so its `document.write()` landed after parsing and
+blanked the page. Adsterra's article "Using Adsterra Ads with Cloudflare" prescribes exactly this
+attribute and nothing else - no Rocket Loader opt-out, no WAF, Bot Fight Mode or cache changes.
 
 ## 5. Ship
 
