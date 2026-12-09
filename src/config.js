@@ -28,12 +28,16 @@ export const ADS = {
 
 /**
  * Adsterra (https://beta.publishers.adsterra.com) - runs alongside AdSense on the same pages.
- * Only the two AdSense-safe formats are wired up: Direct Banner and Native Banner. Popunder,
- * Social Bar and Interstitial are deliberately NOT supported here: they breach AdSense program
- * policies and would put pub-7235869092973329 at risk.
+ * Site "trendvid.net", id 6267189, approved 2026-12-10.
  *
- * Nothing renders until a real value replaces a REPLACE_WITH... placeholder, so this is safe to
- * ship before the Adsterra account is approved. Setup steps: docs/ADSTERRA.md.
+ * Only the two AdSense-safe formats are enabled: Direct Banner and Native Banner. Popunder,
+ * Social Bar, Smartlink and Interstitial are deliberately not supported here: they breach AdSense
+ * program policies and would put pub-7235869092973329 at risk.
+ *
+ * `src` is stored whole, exactly as the dashboard's "GET CODE" prints it, rather than rebuilt
+ * from the key: Adsterra rotates the loader domain to stay ahead of ad blockers (today it is
+ * bauval.org, it used to be www.highperformanceformat.com). If units stop filling, re-copy both
+ * snippets - see docs/ADSTERRA.md.
  *
  * Like AdSense, Adsterra units never appear on a page that shows YouTube data
  * (YouTube API Services Developer Policies III.G.1.d) - enforced by tests/policy.test.mjs.
@@ -41,26 +45,20 @@ export const ADS = {
 export const ADSTERRA = {
   enabled: true,
   /**
-   * Host serving the banner loader; Adsterra prints it in the snippet as
-   * `//www.highperformanceformat.com/<key>/invoke.js`. Change it only if your snippet differs.
+   * Direct Banner, unit "300x250_1" (32768397). One 300x250 unit serves every placement on
+   * purpose: the size fits a 360px phone and a desktop sidebar alike, so no impression is ever
+   * requested for an ad nobody can see (Adsterra counts that as invalid traffic).
    */
-  bannerHost: 'www.highperformanceformat.com',
-  /**
-   * Direct Banner units. Create each one in Adsterra as 300x250 and paste only its `key` here.
-   * 300x250 is used for every placement on purpose: it fits a 360px phone and a desktop sidebar,
-   * so one unit covers both and no impression is ever requested for an ad nobody can see.
-   */
-  banners: {
-    inline: { key: 'REPLACE_WITH_ADSTERRA_BANNER_KEY_INLINE', width: 300, height: 250 },
-    side: { key: 'REPLACE_WITH_ADSTERRA_BANNER_KEY_SIDE', width: 300, height: 250 },
+  banner: {
+    key: '3b08d5a0fe6852fa70654bbe31642dac',
+    src: 'https://bauval.org/22/3b08d5a0fe6852fa70654bbe31642dac',
+    width: 300,
+    height: 250,
   },
-  /**
-   * Native Banner. Its snippet is one async <script src> plus an empty <div id>; paste both,
-   * e.g. src '//pl12345678.profitableratecpm.com/aa/bb/cc/aabbcc.js' and id 'container-aabbcc'.
-   */
+  /** Native Banner, unit "NativeBanner_1" (32768396). */
   native: {
-    src: 'REPLACE_WITH_ADSTERRA_NATIVE_SRC',
-    containerId: 'REPLACE_WITH_ADSTERRA_NATIVE_CONTAINER_ID',
+    src: 'https://bauval.org/21/0001fe77ca28e95a208406aa586b2f4f',
+    containerId: 'container-0001fe77ca28e95a208406aa586b2f4f',
   },
 };
 
@@ -227,25 +225,26 @@ export function liveAffiliates(toolSlug = null) {
 }
 
 /**
- * Shapes Adsterra actually issues. Anything else (a whole pasted <script> tag, a typo) is treated
- * as "not configured" rather than written into the page, so a bad paste can never inject markup.
+ * Shapes Adsterra actually issues. Anything else (a whole pasted <script> tag, a typo, a http://
+ * or cross-domain URL) counts as "not configured" rather than being written into the page, so a
+ * bad paste can never inject markup or point the site at someone else's script.
  */
 const ADSTERRA_KEY_RE = /^[A-Za-z0-9_-]{8,64}$/;
-const ADSTERRA_SRC_RE = /^(?:https:)?\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9/._-]+\.js$/;
+const ADSTERRA_SRC_RE = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+\/[A-Za-z0-9/._-]+$/i;
 
-/** A configured Adsterra banner for a placement, or null while its key is still a placeholder. */
-export function adsterraBanner(placement) {
-  if (!ADSTERRA.enabled) return null;
-  const unit = ADSTERRA.banners[placement];
-  if (!unit || isPlaceholderUrl(unit.key) || !ADSTERRA_KEY_RE.test(unit.key)) return null;
-  if (!/^[A-Za-z0-9.-]+$/.test(ADSTERRA.bannerHost)) return null;
-  return { ...unit, src: `//${ADSTERRA.bannerHost}/${unit.key}/invoke.js` };
+/** The configured Adsterra Direct Banner, or null while its snippet is still a placeholder. */
+export function adsterraBanner() {
+  const { enabled, banner } = ADSTERRA;
+  if (!enabled || !banner) return null;
+  if (isPlaceholderUrl(banner.key) || !ADSTERRA_KEY_RE.test(banner.key)) return null;
+  if (isPlaceholderUrl(banner.src) || !ADSTERRA_SRC_RE.test(banner.src)) return null;
+  return { ...banner };
 }
 
 /** The configured Adsterra Native Banner, or null while its snippet is still a placeholder. */
 export function adsterraNativeUnit() {
   const { enabled, native } = ADSTERRA;
-  if (!enabled) return null;
+  if (!enabled || !native) return null;
   if (isPlaceholderUrl(native.src) || !ADSTERRA_SRC_RE.test(native.src)) return null;
   if (isPlaceholderUrl(native.containerId) || !ADSTERRA_KEY_RE.test(native.containerId)) return null;
   return { ...native };

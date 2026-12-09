@@ -455,7 +455,7 @@ export function toolPage(lang, tool, { siteUrl }) {
               ${others.map((x) => html`<li><a href="${pathFor(lang, 'tools', x.slug)}"><span class="tool-icon">${icon(x.icon, { size: 18 })}</span>${x.name[lang]}</a></li>`)}
             </ul>
           </section>
-          ${adsterraSlot(lang, 'side')}
+          ${adsterraSlot(lang, { variant: 'side' })}
         </aside>
       </div>`,
   };
@@ -485,7 +485,7 @@ export function guidesIndexPage(lang, { siteUrl }) {
       })}
       <div class="wrap">
         ${guides.length
-          ? html`<ul class="guide-grid">${guides.map((g) => guideCard(lang, g))}</ul>${adSlot(lang)}${adsterraSlot(lang, 'inline')}`
+          ? html`<ul class="guide-grid">${guides.map((g) => guideCard(lang, g))}</ul>${adSlot(lang)}${adsterraSlot(lang)}`
           : html`
             <div class="empty-hero" data-reveal>
               <span class="hero-icon">${icon('book', { size: 30 })}</span>

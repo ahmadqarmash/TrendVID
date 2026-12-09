@@ -40,24 +40,28 @@ export function adSlot(lang, { variant = '' } = {}) {
 }
 
 /**
- * One Adsterra Direct Banner, written exactly the way the dashboard's snippet does it: a global
+ * One Adsterra Direct Banner, written the way the dashboard's snippet writes it: a global
  * `atOptions` object followed by a *synchronous* loader that reads it and document.write()s the
  * ad where the tag sits. Both scripts must stay non-async and in this order - running in document
- * order is what lets several banners share that one global on the same page.
+ * order is what lets several banners share that one global on a page.
  *
- * Renders nothing until a real key is in config, and only ever on pages declared `ads: true`.
+ * data-cfasync="false" keeps Cloudflare Rocket Loader from deferring the loader; deferred, its
+ * document.write() would land after parsing and blank the page. The site is served from a Worker
+ * on Cloudflare, so this is not hypothetical.
+ *
+ * Renders nothing unless a real unit is configured, and only on pages declared `ads: true`.
  */
-export function adsterraSlot(lang, placement = 'inline') {
-  const unit = adsterraBanner(placement);
+export function adsterraSlot(lang, { variant = '' } = {}) {
+  const unit = adsterraBanner();
   if (!unit) return '';
   const t = translator(lang);
   const options = JSON.stringify({
     key: unit.key, format: 'iframe', height: unit.height, width: unit.width, params: {},
   }).replace(/</g, '\\u003c');
   return html`
-    <aside class="ad-slot ad-adsterra" style="--ad-w:${unit.width}px;--ad-h:${unit.height}px" aria-label="${t('adLabel')}">
+    <aside class="ad-slot ad-adsterra${variant ? ` ad-${variant}` : ''}" style="--ad-w:${unit.width}px;--ad-h:${unit.height}px" aria-label="${t('adLabel')}">
       <span class="ad-label">${t('adLabel')}</span>
-      <div class="ad-frame">${raw(`<script>window.atOptions = ${options};</script><script src="${unit.src}"></script>`)}</div>
+      <div class="ad-frame">${raw(`<script>window.atOptions = ${options};</script><script data-cfasync="false" src="${unit.src}"></script>`)}</div>
     </aside>`;
 }
 

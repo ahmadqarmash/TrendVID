@@ -13,14 +13,10 @@ import { fakeYouTube, get, memoryKV } from './helpers.mjs';
 for (const a of AFFILIATES) a.url = `https://partner.example.org/${a.id}?ref=trendvid`;
 const AFFILIATE_HOST = 'partner.example.org';
 
-// Same for Adsterra: give every unit a real-looking key so the guards below run fully armed,
-// even while src/config.js still holds REPLACE_WITH... placeholders.
-const ADSTERRA_NATIVE_HOST = 'pl99999999.adsterra-test.invalid';
-ADSTERRA.enabled = true;
-ADSTERRA.banners.inline.key = 'aaaaaaaabbbbbbbbccccccccdddddddd';
-ADSTERRA.banners.side.key = 'eeeeeeeeffffffff0000000011111111';
-ADSTERRA.native.src = `//${ADSTERRA_NATIVE_HOST}/aa/bb/cc/aabbcc.js`;
-ADSTERRA.native.containerId = 'container-aabbcc';
+// Adsterra is configured for real, so these guards run against exactly what ships. The host is
+// read from config rather than hard-coded: Adsterra rotates its loader domain.
+const ADSTERRA_HOST = new URL(ADSTERRA.banner.src).host;
+const ADSTERRA_NATIVE_HOST = new URL(ADSTERRA.native.src).host;
 
 // The home page is the trending view, so it belongs here too.
 const TRENDING_PATHS = ['/ar/', '/en/', '/ar/trending/sa/', '/en/trending/eg/music/', '/en/trending/us/gaming/'];
@@ -32,7 +28,7 @@ test('trending pages (YouTube data) never render ads or affiliate links', async 
     const { res, body } = await get(path, { env: { TRENDING: memoryKV(), YOUTUBE_API_KEY: 'test' }, fetchImpl });
     assert.equal(res.status, 200, path);
     assert.ok(!body.includes('adsbygoogle'), `${path} contains an ad`);
-    assert.ok(!body.includes(ADSTERRA.bannerHost), `${path} contains an Adsterra banner`);
+    assert.ok(!body.includes(ADSTERRA_HOST), `${path} contains an Adsterra banner`);
     assert.ok(!body.includes('atOptions'), `${path} contains an Adsterra banner`);
     assert.ok(!body.includes(ADSTERRA_NATIVE_HOST), `${path} contains an Adsterra native unit`);
     assert.ok(!body.includes(AFFILIATE_HOST), `${path} contains an affiliate link`);
@@ -67,27 +63,39 @@ test('tool and about pages carry the ad script and an ad unit', async () => {
 test('tool and about pages carry the Adsterra native unit', async () => {
   for (const path of AD_PATHS) {
     const { body } = await get(path);
-    assert.ok(body.includes(`//${ADSTERRA_NATIVE_HOST}/aa/bb/cc/aabbcc.js`), path);
-    assert.match(body, /<div id="container-aabbcc"><\/div>/, path);
+    assert.ok(body.includes(ADSTERRA.native.src), path);
+    assert.ok(body.includes(`<div id="${ADSTERRA.native.containerId}"></div>`), path);
   }
 });
 
 test('a tool page carries an Adsterra banner, with atOptions ahead of its loader', async () => {
   const { body } = await get('/en/tools/title-checker/');
   const options = body.indexOf('window.atOptions');
-  const loader = body.indexOf(`//${ADSTERRA.bannerHost}/${ADSTERRA.banners.side.key}/invoke.js`);
+  const loader = body.indexOf(ADSTERRA.banner.src);
   assert.ok(options > -1, 'no atOptions block');
   assert.ok(loader > options, 'the loader must come after the atOptions it reads');
-  // Non-async and non-deferred, or document.write() would wipe the page.
-  assert.ok(!/<script[^>]*(async|defer)[^>]*src="\/\/www\.highperformanceformat\.com/.test(body));
+  assert.ok(body.includes(ADSTERRA.banner.key), 'the key must reach atOptions');
+  // The loader must stay synchronous and un-deferred, or its document.write() would blank the
+  // page; data-cfasync="false" stops Cloudflare Rocket Loader from deferring it behind our back.
+  const tag = body.slice(loader - 120, loader + 10);
+  assert.ok(!/\basync\b|\bdefer\b/.test(tag), `loader must not be async/defer: ${tag}`);
+  assert.ok(tag.includes('data-cfasync="false"'), `loader needs data-cfasync="false": ${tag}`);
 });
 
 test('a bad or half-pasted Adsterra value renders nothing instead of raw markup', async () => {
-  const good = ADSTERRA.banners.side.key;
-  ADSTERRA.banners.side.key = '"></script><script>alert(1)</script>';
+  const good = ADSTERRA.banner.src;
+  ADSTERRA.banner.src = 'https://evil.example/x"></script><script>alert(1)</script>';
   const { body } = await get('/en/tools/title-checker/');
-  ADSTERRA.banners.side.key = good;
+  ADSTERRA.banner.src = good;
   assert.ok(!body.includes('alert(1)'));
+  assert.ok(!body.includes('evil.example'));
+});
+
+test('Adsterra loaders are https and on the host the dashboard gave us', async () => {
+  for (const src of [ADSTERRA.banner.src, ADSTERRA.native.src]) {
+    assert.match(src, /^https:\/\//, src);
+  }
+  assert.equal(ADSTERRA_HOST, ADSTERRA_NATIVE_HOST);
 });
 
 test('tool pages show only affiliate programs that fit the tool, marked sponsored', async () => {

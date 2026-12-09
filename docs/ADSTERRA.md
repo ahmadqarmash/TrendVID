@@ -1,7 +1,12 @@
-# Adsterra setup (owner steps)
+# Adsterra
 
-The code is already wired up and shipped. Nothing renders until the three placeholder values in
-`src/config.js` are replaced, so this file is the only thing left to do.
+**Live since 2026-12-10.** Site `trendvid.net` (id `6267189`) is Approved, category *Other*,
+adult ads off. Two units, both Active:
+
+| Unit | Name | Id | Where its values live |
+| --- | --- | --- | --- |
+| Banner 300x250 | `300x250_1` | 32768397 | `ADSTERRA.banner` in `src/config.js` |
+| Native Banner | `NativeBanner_1` | 32768396 | `ADSTERRA.native` in `src/config.js` |
 
 Dashboard: <https://beta.publishers.adsterra.com>
 
@@ -21,60 +26,68 @@ Adsterra units follow the same rule as AdSense: they never appear on a page that
 data (YouTube API Services Developer Policies III.G.1.d). `tests/policy.test.mjs` fails the build
 if that ever regresses.
 
-## 1. Add the site
+## 1. Add the site (done)
 
-Adsterra > **Websites** > *Add website*: `https://trendvid.net`, category *Technology / Internet*,
-traffic *Mainstream*. Approval is usually same-day. The site must be reachable and have real
-content, so it helps to publish the first guides first (see `docs/ROADMAP.md`).
+Added 2026-12-10 and approved immediately - no content review, no waiting. Category *Other*: the
+list has no technology or blog option, and the alternatives (Videohosts, Movies, Torrents,
+Filehosts) would have placed the site among streaming and file-sharing inventory and drawn those
+advertisers to it.
 
-## 2. ads.txt
+## 2. ads.txt (TODO)
 
-Adsterra shows an `ads.txt` line under the website entry. Paste it into `public/ads.txt`, replacing
-the commented `# adsterra.com, ...` line, and keep the existing Google line. Deploy, then confirm
-<https://trendvid.net/ads.txt> shows both. Adsterra re-checks within ~24h.
+Adsterra shows an `ads.txt` line under the website entry (⋮ menu). Paste it into
+`public/ads.txt`, replacing the commented `# adsterra.com, ...` line, and keep the Google line.
+Deploy, then confirm <https://trendvid.net/ads.txt> shows both. Adsterra re-checks within ~24h.
+Until this is done, the better-paying demand will not bid.
 
-## 3. Create the three units
+## 3. The units (already created)
 
-In **Websites > (trendvid.net) > Add code**:
+Both were created with the website, from the *Add new Website* dialog. Only **Banner** and
+**Native Banner** were ticked; Popunder, Social Bar and Smartlink were left off on purpose.
 
-1. **Banner**, size **300x250** — name it `trendvid-inline`.
-2. **Banner**, size **300x250** — name it `trendvid-side`.
-3. **Native Banner** — name it `trendvid-native`.
+Only one banner size (300x250) is used, everywhere. It fits a 360px phone and a desktop sidebar
+alike, so a single unit serves every screen and no impression is ever requested for an ad the
+visitor cannot see - Adsterra counts that as invalid traffic.
 
-Keep 300x250 for both banners: it fits a phone and a desktop sidebar, so one unit serves every
-screen and no impression is ever requested for an ad the visitor cannot see.
+## 4. The values in `src/config.js`
 
-## 4. Paste the values into `src/config.js`
-
-Each banner snippet looks like this:
+Open a unit's **GET CODE** in the dashboard. The banner snippet looks like this:
 
 ```html
-<script type="text/javascript">
-	atOptions = {
-		'key' : '1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d',
-		'format' : 'iframe',
-		'height' : 250,
-		'width' : 300,
-		'params' : {}
-	};
+<script>
+  atOptions = {
+    'key' : '3b08d5a0fe6852fa70654bbe31642dac',
+    'format' : 'iframe',
+    'height' : 250,
+    'width' : 300,
+    'params' : {}
+  };
 </script>
-<script type="text/javascript" src="//www.highperformanceformat.com/1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d/invoke.js"></script>
+<script data-cfasync="false" src="https://bauval.org/22/3b08d5a0fe6852fa70654bbe31642dac"></script>
 ```
 
-Copy **only the `key`** into `ADSTERRA.banners.inline.key` and `ADSTERRA.banners.side.key`.
-The site builds the rest of the snippet itself.
+`key` goes in `ADSTERRA.banner.key`, and the loader's **whole `src`** in `ADSTERRA.banner.src`.
 
-The Native Banner snippet looks like this:
+> **The loader domain rotates.** Adsterra moves it to stay ahead of ad blockers - it is
+> `bauval.org` today and was `www.highperformanceformat.com` before. That is why the full URL is
+> stored instead of being rebuilt from the key. **If units stop filling, re-copy both snippets**
+> from GET CODE; the domain is the first thing to check.
+
+The native snippet looks like this:
 
 ```html
-<script async="async" data-cfasync="false" src="//pl12345678.profitableratecpm.com/aa/bb/cc/aabbcc.js"></script>
-<div id="container-aabbcc"></div>
+<script async fetchpriority="high" data-cfasync="false" src="https://bauval.org/21/0001fe77ca28e95a208406aa586b2f4f"></script>
+<div id="container-0001fe77ca28e95a208406aa586b2f4f"></div>
 ```
 
-Copy the `src` into `ADSTERRA.native.src` and the div's id into `ADSTERRA.native.containerId`.
+The `src` goes in `ADSTERRA.native.src` and the div's id in `ADSTERRA.native.containerId`.
 
-A value that is not a plain key or a `.js` URL is ignored and nothing is rendered, so a bad paste
-breaks no page — it just leaves the slot empty.
+A value that is not a plain key or an `https://` URL on a real host is rejected and nothing is
+rendered, so a half-pasted snippet leaves an empty slot instead of injecting markup.
+
+`data-cfasync="false"` is added to the banner loader by `adsterraSlot()` and is **not optional**:
+the site is served from a Cloudflare Worker, and Rocket Loader would otherwise defer the script
+so its `document.write()` landed after parsing and blanked the page.
 
 ## 5. Ship
 
