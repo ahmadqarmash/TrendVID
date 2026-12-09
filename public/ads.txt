@@ -1,0 +1,10 @@
+# ads.txt - authorised digital sellers (required for AdSense demand).
+# TODO(owner): must match ADS.client in src/config.js (same pub- number).
+google.com, pub-7235869092973329, DIRECT, f08c47fec0942fa0
+
+# Adsterra deliberately has no ads.txt line. Their support confirmed it 2026-12-10: "You won't
+# find an ads.txt file in your Adsterra account. Our advertisers don't require it, so we don't
+# provide one." They sell their own direct demand rather than reselling through RTB exchanges,
+# so there is no seller to authorise. Do NOT invent a line such as "adsterra.com, 6267189,
+# DIRECT": naming a seller with no matching sellers.json record is worse than naming none.
+# If Adsterra ever issues one, add it below and keep the Google line above.
