@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { GUIDES } from '../src/generated/guides.js';
 import assert from 'node:assert/strict';
 import { COUNTRIES, TRENDING } from '../src/config.js';
 import { refreshAll, trendKey } from '../src/lib/trending.js';
@@ -127,7 +128,20 @@ test('sitemap lists both languages for tools, countries and static pages', () =>
   assert.match(xml, /<loc>https:\/\/trendvid\.net\/ar\/tools\/title-checker\/<\/loc>/);
   assert.match(xml, /<loc>https:\/\/trendvid\.net\/en\/trending\/sa\/<\/loc>/);
   assert.match(xml, /<loc>https:\/\/trendvid\.net\/en\/privacy\/<\/loc>/);
-  assert.ok(!xml.includes('/guides/'), 'no guides published yet, so no guide URLs');
+});
+
+test('sitemap lists published guides and hides drafts', () => {
+  const xml = sitemapXml({ SITE_URL: 'https://trendvid.net' });
+  const published = GUIDES.filter((g) => !g.draft);
+  const drafts = GUIDES.filter((g) => g.draft);
+  assert.ok(published.length, 'this test is meaningless with no published guide');
+  for (const g of published) {
+    assert.ok(xml.includes(`<loc>https://trendvid.net/${g.lang}/guides/${g.slug}/</loc>`), g.slug);
+  }
+  // A draft is unfinished by definition: it must never reach the sitemap, and so never Google.
+  for (const g of drafts) {
+    assert.ok(!xml.includes(`/guides/${g.slug}/`), `draft ${g.slug} is in the sitemap`);
+  }
 });
 
 test('HTML responses carry security headers', async () => {
