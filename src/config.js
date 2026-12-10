@@ -88,30 +88,27 @@ export const HOUSE_AD = {
    * Ad creatives. Several are written so a reader moving through the site does not meet the same
    * card twice, and so GA4 can show which angle actually earns clicks.
    *
+   * The CV is what people search for, so five of the eight creatives sell it - the ATS score, the
+   * Arabic/English/German versions, the free templates, and the cover letter - and `weight` tilts
+   * the rotation towards them. The letter templates stay in the mix because a creator who is about
+   * to quit a job needs a resignation letter, and one who lands a sponsorship needs a quotation.
+   *
    * `fits` lists the page slots a creative is written for (a tool slug, 'tools', 'guides',
    * 'about', or 'guide:<slug>'). On any other page the creative is chosen by a stable hash of the
    * slot: stable, so one page always serves one card - cacheable, and clicks attribute to a
-   * creative instead of averaging across all of them.
+   * creative instead of averaging across all of them. `weight` repeats a creative in that draw.
    *
-   * Every claim here is one khetabi.com makes about itself: a free tier with no credit card,
-   * Word/PDF export, 31 letter templates, ATS scoring, Arabic-first wording. Prices are left out
-   * on purpose - the site quotes different figures on its Arabic and English pages, and a stale
-   * price in an ad is worse than no price at all.
+   * Every claim here is one khetabi.com makes about itself: a free tier with no credit card, four
+   * ATS templates, a live ATS score, Arabic/English/German CVs, a first free cover letter written
+   * from a pasted job ad, Word/PDF export, 31 letter templates. Prices are left out on purpose -
+   * the site quotes different figures on its Arabic and English pages, and a stale price in an ad
+   * is worse than no price at all.
    */
   creatives: [
     {
-      id: 'quote',
-      fits: ['tools', 'earnings-calculator'],
-      title: { ar: 'وصلتك رعاية؟ ابعث عرض سعر رسمي', en: 'Got a sponsorship? Send a real quote' },
-      pitch: {
-        ar: 'خِطَابِي يجهّز عروض الأسعار ومذكّرات التفاهم بصياغة عربية رسمية، وتصدّرها PDF أو Word.',
-        en: 'Khetabi writes quotations and agreements in Arabic or English, exported to PDF or Word.',
-      },
-      cta: { ar: 'جرّبه مجانًا', en: 'Try it free' },
-    },
-    {
-      id: 'cv',
-      fits: ['about', 'title-checker'],
+      id: 'cv-ats',
+      weight: 3,
+      fits: ['tools', 'title-checker'],
       title: { ar: 'سيرة ذاتية تعدّي فلاتر التوظيف', en: 'A CV the screening software can read' },
       pitch: {
         ar: 'قوالب ATS مجانية بالعربي والإنجليزي، مع تقييم فوري لسيرتك وأنت تكتبها.',
@@ -120,8 +117,64 @@ export const HOUSE_AD = {
       cta: { ar: 'أنشئ سيرتك مجانًا', en: 'Build your CV free' },
     },
     {
-      id: 'fulltime',
+      id: 'cv-languages',
+      weight: 3,
       fits: ['guides'],
+      title: { ar: 'سيرة واحدة بثلاث لغات', en: 'One CV, three languages' },
+      pitch: {
+        ar: 'اكتب سيرتك مرة واحدة، واحصل عليها بالعربي والإنجليزي والألماني.',
+        en: 'Write your CV once and get it in Arabic, English and German.',
+      },
+      cta: { ar: 'ابدأ مجانًا', en: 'Start free' },
+    },
+    {
+      id: 'cv-german',
+      weight: 3,
+      fits: ['about'],
+      title: { ar: 'بتقدّم على وظيفة في ألمانيا؟', en: 'Applying for a job in Germany?' },
+      pitch: {
+        ar: 'سيرة ذاتية بالألمانية (Lebenslauf) إلى جانب نسختيك العربية والإنجليزية.',
+        en: 'A German Lebenslauf alongside your Arabic and English versions.',
+      },
+      cta: { ar: 'جهّز سيرتك', en: 'Build your Lebenslauf' },
+    },
+    {
+      id: 'cv-free',
+      weight: 3,
+      fits: ['thumbnail-checker'],
+      title: { ar: '٤ قوالب سيرة ذاتية مجانية', en: '4 free ATS-ready CV templates' },
+      pitch: {
+        ar: 'متوافقة مع أنظمة التوظيف، وتصدير Word و PDF، بدون بطاقة ائتمانية.',
+        en: 'ATS-compatible, exported to Word or PDF, with no credit card.',
+      },
+      cta: { ar: 'حمّل قالبك', en: 'Get your template' },
+    },
+    {
+      id: 'cv-cover',
+      weight: 3,
+      fits: ['description-checker'],
+      title: { ar: 'رسالة تغطية من إعلان الوظيفة', en: 'A cover letter from the job ad' },
+      pitch: {
+        ar: 'الصق إعلان الوظيفة، واحصل على رسالة تغطية مكتوبة له. الأولى مجانية.',
+        en: 'Paste the job ad and get a cover letter written for it. The first one is free.',
+      },
+      cta: { ar: 'جرّبها مجانًا', en: 'Try it free' },
+    },
+    {
+      id: 'quote',
+      weight: 1,
+      fits: ['earnings-calculator'],
+      title: { ar: 'وصلتك رعاية؟ ابعث عرض سعر رسمي', en: 'Got a sponsorship? Send a real quote' },
+      pitch: {
+        ar: 'خِطَابِي يجهّز عروض الأسعار ومذكّرات التفاهم بصياغة عربية رسمية، وتصدّرها PDF أو Word.',
+        en: 'Khetabi writes quotations and agreements in Arabic or English, exported to PDF or Word.',
+      },
+      cta: { ar: 'جرّبه مجانًا', en: 'Try it free' },
+    },
+    {
+      id: 'fulltime',
+      weight: 1,
+      fits: [],
       title: { ar: 'ناوي تتفرّغ لقناتك؟', en: 'Going full-time on your channel?' },
       pitch: {
         ar: 'خطاب الاستقالة وشهادة الخبرة بصياغة رسمية سليمة، جاهزان خلال دقائق.',
@@ -131,7 +184,8 @@ export const HOUSE_AD = {
     },
     {
       id: 'letters',
-      fits: ['description-checker'],
+      weight: 1,
+      fits: [],
       title: { ar: '٣١ قالب خطاب رسمي جاهز', en: '31 ready-made official letters' },
       pitch: {
         ar: 'إجازة، استقالة، شهادة راتب، شهادة خبرة… املأ النموذج وحمّل الملف.',
@@ -139,18 +193,9 @@ export const HOUSE_AD = {
       },
       cta: { ar: 'ابدأ بدون بطاقة ائتمانية', en: 'Start free, no card' },
     },
-    {
-      id: 'arabic-first',
-      fits: ['thumbnail-checker'],
-      title: { ar: 'أوراقك الرسمية، مكتوبة كما يجب', en: 'Your official papers, done right' },
-      pitch: {
-        ar: 'خِطَابِي صُمّم للورقة العربية لا مترجمًا عنها: صياغة وتنسيق عربي صحيح.',
-        en: 'Arabic-first documents and CVs, with English versions when you need them.',
-      },
-      cta: { ar: 'زيارة خِطَابِي', en: 'Visit Khetabi' },
-    },
   ],
 };
+
 export const ANALYTICS = {
   enabled: true,
   id: 'G-28Y2VHF39E',
@@ -349,8 +394,8 @@ function slotHash(slot) {
 /**
  * One house-ad creative for this page, or null while the house ad is unconfigured.
  * `slot` names the page ('tools', 'guides', 'about', a tool slug, 'guide:<slug>'); a creative
- * written for that slot wins, otherwise the slot's hash picks one, so the card is stable per page
- * but varies across the site. Text still holding a REPLACE_WITH marker counts as unconfigured, so
+ * written for that slot wins, otherwise the slot's hash picks one from the weighted pool, so the
+ * card is stable per page but varies across the site. Text still holding a REPLACE_WITH marker counts as unconfigured, so
  * a half-written creative never reaches a reader.
  */
 export function houseAdUnit(lang, slot = '') {
@@ -364,7 +409,11 @@ export function houseAdUnit(lang, slot = '') {
   });
   if (!complete.length) return null;
   const targeted = slot ? complete.find((c) => Array.isArray(c.fits) && c.fits.includes(slot)) : null;
-  const chosen = targeted || complete[slotHash(slot) % complete.length];
+  const pool = [];
+  for (const c of complete) {
+    for (let i = Math.max(1, Math.round(Number(c.weight) || 1)); i > 0; i -= 1) pool.push(c);
+  }
+  const chosen = targeted || pool[slotHash(slot) % pool.length];
   return {
     id: chosen.id,
     url: h.url,

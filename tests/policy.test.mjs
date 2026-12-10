@@ -130,12 +130,25 @@ test('every house-ad creative is complete in both languages and free of placehol
 
 test('creatives are targeted where they fit and stay stable per page', async () => {
   const creativeOn = async (path) => (await get(path)).body.match(/data-house="([a-z-]+)"/)?.[1];
-  assert.equal(await creativeOn('/ar/tools/'), 'quote');
-  assert.equal(await creativeOn('/en/about/'), 'cv');
-  assert.equal(await creativeOn('/ar/tools/title-checker/'), 'cv');
-  assert.equal(await creativeOn('/ar/tools/thumbnail-checker/'), 'arabic-first');
+  assert.equal(await creativeOn('/ar/tools/'), 'cv-ats');
+  assert.equal(await creativeOn('/en/about/'), 'cv-german');
+  assert.equal(await creativeOn('/ar/tools/title-checker/'), 'cv-ats');
+  assert.equal(await creativeOn('/ar/tools/thumbnail-checker/'), 'cv-free');
+  assert.equal(await creativeOn('/en/tools/description-checker/'), 'cv-cover');
+  assert.equal(await creativeOn('/ar/tools/earnings-calculator/'), 'quote');
+  assert.equal(await creativeOn('/ar/guides/'), 'cv-languages');
   // Same page twice must serve the same card, or a cached page and a fresh one would disagree.
   assert.equal(await creativeOn('/en/tools/'), await creativeOn('/en/tools/'));
+});
+
+test('the CV angle is what the rotation mostly shows', () => {
+  // The CV is the thing people search for, so it should win the untargeted draw by a wide margin.
+  const weightOf = (c) => Math.max(1, Math.round(Number(c.weight) || 1));
+  const total = HOUSE_AD.creatives.reduce((sum, c) => sum + weightOf(c), 0);
+  const cv = HOUSE_AD.creatives.filter((c) => c.id.startsWith('cv-')).reduce((sum, c) => sum + weightOf(c), 0);
+  assert.ok(cv / total >= 0.7, `CV creatives hold only ${Math.round((cv / total) * 100)}% of the rotation`);
+  // A German CV is a distinct search, so keep a creative that names it.
+  assert.ok(HOUSE_AD.creatives.some((c) => /Lebenslauf/.test(c.pitch.en) || /ألمان/.test(c.title.ar)));
 });
 
 test('a half-filled creative is skipped rather than rendered broken', async () => {
