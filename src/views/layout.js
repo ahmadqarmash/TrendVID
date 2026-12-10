@@ -15,7 +15,7 @@ import { truncate } from '../lib/format.js';
 import { TOOLS } from '../tools.js';
 import { icon, logoMark } from './icons.js';
 
-export const ASSET_VERSION = '4.4.0';
+export const ASSET_VERSION = '4.4.1';
 
 /** How long a dismissed sticky bar stays dismissed. Read before first paint, so it lives here. */
 const HOUSE_BAR_DAYS = Number(HOUSE_AD.bar?.dismissDays) > 0 ? Number(HOUSE_AD.bar.dismissDays) : 14;
@@ -121,6 +121,7 @@ export function houseBar(lang) {
   const t = translator(lang);
   return html`
     <aside class="house-bar" aria-label="${unit.badge} · ${unit.brand}">
+      <div class="house-bar-inner">
       <a class="house-bar-link" href="${unit.url}" rel="noopener" target="_blank" data-house="${unit.id}" data-house-placement="bar">
         ${unit.mono ? html`<span class="house-mono" aria-hidden="true">${unit.mono}</span>` : ''}
         <span class="house-bar-copy">
@@ -132,6 +133,7 @@ export function houseBar(lang) {
       <button class="house-bar-x" type="button" data-house-close aria-label="${t('close')}">
         ${icon('close', { size: 16 })}
       </button>
+      </div>
     </aside>`;
 }
 
