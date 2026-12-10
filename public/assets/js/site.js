@@ -92,7 +92,11 @@ document.addEventListener('click', (event) => {
   if (typeof window.gtag !== 'function') return;
   const house = event.target.closest?.('a[data-house]');
   if (house) {
-    window.gtag('event', 'house_ad_click', { creative: house.dataset.house, page_path: location.pathname });
+    window.gtag('event', 'house_ad_click', {
+      creative: house.dataset.house,
+      placement: house.dataset.housePlacement || 'card',
+      page_path: location.pathname,
+    });
     return;
   }
   const affiliate = event.target.closest?.('a[data-affiliate]');
@@ -104,5 +108,21 @@ document.addEventListener('click', (event) => {
   const toTools = event.target.closest?.('a[href*="/tools/"]');
   if (toTools && !location.pathname.includes('/tools/')) {
     window.gtag('event', 'tools_click', { from: location.pathname, to: toTools.getAttribute('href') });
+  }
+});
+
+/* --------------------------------------------------- sticky house-ad bar */
+/* Closing it is remembered, so it does not come back on the next page - a bar that ignores being
+   dismissed is what Google treats as an intrusive interstitial. The head script reads the same key
+   before first paint, so a dismissed bar never flashes. */
+document.addEventListener('click', (event) => {
+  const close = event.target.closest?.('[data-house-close]');
+  if (!close) return;
+  const bar = close.closest('.house-bar');
+  try { localStorage.setItem('tv-hb', String(Date.now())); } catch (e) { /* private mode */ }
+  document.documentElement.dataset.hb = 'off';
+  if (bar) bar.remove();
+  if (typeof window.gtag === 'function') {
+    window.gtag('event', 'house_ad_dismiss', { page_path: location.pathname });
   }
 });

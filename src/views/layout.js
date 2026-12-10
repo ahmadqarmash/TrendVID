@@ -8,14 +8,17 @@
  * Both ad networks (AdSense and Adsterra) obey this rule.
  * tests/policy.test.mjs fails the build if a trending page ever renders an ad or affiliate link.
  */
-import { ADS, ANALYTICS, COUNTRIES, SITE, adsterraBanner, adsterraNativeUnit, houseAdUnit, liveAffiliates } from '../config.js';
+import { ADS, ANALYTICS, COUNTRIES, HOUSE_AD, SITE, adsterraBanner, adsterraNativeUnit, houseAdUnit, houseBarCreativeId, houseBarUnit, liveAffiliates } from '../config.js';
 import { dirFor, translator } from '../i18n.js';
 import { html, jsonLd, raw } from '../lib/html.js';
 import { truncate } from '../lib/format.js';
 import { TOOLS } from '../tools.js';
 import { icon, logoMark } from './icons.js';
 
-export const ASSET_VERSION = '4.3.0';
+export const ASSET_VERSION = '4.4.0';
+
+/** How long a dismissed sticky bar stays dismissed. Read before first paint, so it lives here. */
+const HOUSE_BAR_DAYS = Number(HOUSE_AD.bar?.dismissDays) > 0 ? Number(HOUSE_AD.bar.dismissDays) : 14;
 
 /** "/ar/tools/title-checker/" from ('ar', 'tools', 'title-checker'). */
 export function pathFor(lang, ...segments) {
@@ -87,7 +90,8 @@ export function adsterraNative(lang) {
  * it for a recommendation the guide earned.
  */
 export function houseAd(lang, { slot = '', variant = '' } = {}) {
-  const unit = houseAdUnit(lang, slot);
+  const taken = houseBarCreativeId(lang);
+  const unit = houseAdUnit(lang, slot, { exclude: taken ? [taken] : [] });
   if (!unit) return '';
   return html`
     <aside class="house-ad${variant ? ` house-${variant}` : ''}" aria-label="${unit.badge}">
@@ -100,6 +104,34 @@ export function houseAd(lang, { slot = '', variant = '' } = {}) {
         </span>
         <span class="house-go">${unit.cta} ${icon('external', { size: 16 })}</span>
       </a>
+    </aside>`;
+}
+
+/**
+ * Sticky bottom bar for the owner's other site. Same rule as every other promotion: it is rendered
+ * by `layout()` only when the page is declared `ads: true`, so it can never appear on the home page
+ * or a trending page (Developer Policies III.G.1.d).
+ *
+ * Dismissible, and the dismissal is honoured before first paint by the inline head script, so a
+ * reader who closed it never sees it flash back on the next page.
+ */
+export function houseBar(lang) {
+  const unit = houseBarUnit(lang);
+  if (!unit) return '';
+  const t = translator(lang);
+  return html`
+    <aside class="house-bar" aria-label="${unit.badge} · ${unit.brand}">
+      <a class="house-bar-link" href="${unit.url}" rel="noopener" target="_blank" data-house="${unit.id}" data-house-placement="bar">
+        ${unit.mono ? html`<span class="house-mono" aria-hidden="true">${unit.mono}</span>` : ''}
+        <span class="house-bar-copy">
+          <strong>${unit.brand}<span class="house-bar-tag">${unit.badge}</span></strong>
+          <span>${unit.text}</span>
+        </span>
+        <span class="house-bar-cta">${unit.cta} ${icon('external', { size: 15 })}</span>
+      </a>
+      <button class="house-bar-x" type="button" data-house-close aria-label="${t('close')}">
+        ${icon('close', { size: 16 })}
+      </button>
     </aside>`;
 }
 
@@ -246,6 +278,7 @@ export function layout(page) {
   const canonical = absoluteUrl(siteUrl, path);
   const ogImage = absoluteUrl(siteUrl, '/assets/img/og.png');
   const showAds = Boolean(ads && ADS.enabled);
+  const bar = ads ? houseBar(lang) : '';
   const font = lang === 'ar' ? 'arabic' : 'latin';
 
   const hreflangs = Object.entries(alternates).filter(([, p]) => p);
@@ -276,12 +309,12 @@ ${html`<html lang="${lang}" dir="${dirFor(lang)}">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="preload" href="/assets/fonts/readex-pro-${font}.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/css/site.css?v=${ASSET_VERSION}">
-  ${raw('<script>try{var m=localStorage.getItem("tv-theme");if(m)document.documentElement.dataset.theme=m}catch(e){}document.documentElement.classList.add("js")</script>')}
+  ${raw(`<script>try{var m=localStorage.getItem("tv-theme");if(m)document.documentElement.dataset.theme=m;var b=+localStorage.getItem("tv-hb")||0;if(b&&Date.now()-b<${HOUSE_BAR_DAYS}*864e5)document.documentElement.dataset.hb="off"}catch(e){}document.documentElement.classList.add("js")</script>`)}
   ${ANALYTICS.enabled ? html`<meta name="tv-ga" content="${ANALYTICS.id}" data-consent-mode="${ANALYTICS.consentMode ? '1' : '0'}">` : ''}
   ${showAds ? html`<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADS.client}" crossorigin="anonymous"></script>` : ''}
   ${schema.map((s) => jsonLd(s))}
 </head>
-<body>
+<body${bar ? raw(' class="has-house-bar"') : ''}>
   <div class="aurora" aria-hidden="true"></div>
   ${header(lang, alternates, nav)}
   <main id="main">
@@ -289,6 +322,7 @@ ${html`<html lang="${lang}" dir="${dirFor(lang)}">
   </main>
   ${footer(lang)}
   ${tabbar(lang, nav)}
+  ${bar}
   <script type="module" src="/assets/js/site.js?v=${ASSET_VERSION}"></script>
   ${scripts.map((s) => html`<script type="module" src="/assets/js/${s}?v=${ASSET_VERSION}"></script>`)}
 </body>

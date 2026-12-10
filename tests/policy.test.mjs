@@ -39,6 +39,8 @@ test('trending pages (YouTube data) never render ads or affiliate links', async 
     // A house ad is a promotion, which III.G.1.d bans here just as it bans a paid ad.
     assert.ok(!body.includes(HOUSE_HOST), `${path} promotes the owner's other site`);
     assert.ok(!body.includes('data-house'), `${path} promotes the owner's other site`);
+    assert.ok(!body.includes('house-bar'), `${path} carries the sticky house bar`);
+    assert.ok(!body.includes('has-house-bar'), `${path} reserves room for the sticky house bar`);
     assert.ok(!body.includes(AFFILIATE_HOST), `${path} contains an affiliate link`);
     assert.ok(!body.includes('data-affiliate'), `${path} contains an affiliate block`);
   }
@@ -129,14 +131,15 @@ test('every house-ad creative is complete in both languages and free of placehol
 });
 
 test('creatives are targeted where they fit and stay stable per page', async () => {
+  // The card is rendered inside the page, the bar after it, so the first match is the card.
   const creativeOn = async (path) => (await get(path)).body.match(/data-house="([a-z-]+)"/)?.[1];
-  assert.equal(await creativeOn('/ar/tools/'), 'cv-ats');
-  assert.equal(await creativeOn('/en/about/'), 'cv-german');
-  assert.equal(await creativeOn('/ar/tools/title-checker/'), 'cv-ats');
   assert.equal(await creativeOn('/ar/tools/thumbnail-checker/'), 'cv-free');
   assert.equal(await creativeOn('/en/tools/description-checker/'), 'cv-cover');
   assert.equal(await creativeOn('/ar/tools/earnings-calculator/'), 'quote');
   assert.equal(await creativeOn('/ar/guides/'), 'cv-languages');
+  assert.equal(await creativeOn('/en/about/'), 'cv-german');
+  // The bar has taken cv-ats, so no card may also be carrying it.
+  for (const path of AD_PATHS) assert.notEqual(await creativeOn(path), HOUSE_AD.bar.creative, path);
   // Same page twice must serve the same card, or a cached page and a fresh one would disagree.
   assert.equal(await creativeOn('/en/tools/'), await creativeOn('/en/tools/'));
 });
@@ -149,6 +152,37 @@ test('the CV angle is what the rotation mostly shows', () => {
   assert.ok(cv / total >= 0.7, `CV creatives hold only ${Math.round((cv / total) * 100)}% of the rotation`);
   // A German CV is a distinct search, so keep a creative that names it.
   assert.ok(HOUSE_AD.creatives.some((c) => /Lebenslauf/.test(c.pitch.en) || /ألمان/.test(c.title.ar)));
+});
+
+test('the sticky bar rides on every ad page, dismissible and labelled', async () => {
+  for (const path of AD_PATHS) {
+    const { body } = await get(path);
+    assert.match(body, /<aside class="house-bar"/, path);
+    assert.ok(body.includes('data-house-placement="bar"'), path);
+    assert.ok(body.includes('data-house-close'), `${path} has no way to dismiss the bar`);
+    assert.ok(body.includes('class="has-house-bar"'), `${path} does not reserve room for the bar`);
+  }
+  const { body } = await get('/ar/tools/');
+  // The brand and the "our other site" tag are both on the bar: no reader should mistake it for nav.
+  assert.match(body, /house-bar-tag">موقعنا الآخر</);
+  assert.match(body, /class="house-bar-link"[^>]*rel="noopener"/);
+});
+
+test('the bar and the in-page card never say the same thing on one page', async () => {
+  for (const path of AD_PATHS) {
+    const { body } = await get(path);
+    const ids = [...body.matchAll(/data-house="([a-z-]+)"/g)].map((m) => m[1]);
+    assert.equal(ids.length, 2, `${path} should carry exactly one bar and one card`);
+    assert.notEqual(ids[0], ids[1], `${path} repeats the same creative twice`);
+  }
+});
+
+test('the bar is pinned to a creative that exists', () => {
+  const ids = HOUSE_AD.creatives.map((c) => c.id);
+  assert.ok(ids.includes(HOUSE_AD.bar.creative), `bar.creative "${HOUSE_AD.bar.creative}" is not a creative`);
+  // The bar is one line on a phone: keep it to a line.
+  assert.ok(HOUSE_AD.bar.text.ar.length <= 60);
+  assert.ok(HOUSE_AD.bar.text.en.length <= 60);
 });
 
 test('a half-filled creative is skipped rather than rendered broken', async () => {
@@ -182,6 +216,7 @@ test('privacy, terms and contact pages carry no ads', async () => {
     assert.ok(!body.includes('atOptions'), path);
     assert.ok(!body.includes(ADSTERRA_NATIVE_HOST), path);
     assert.ok(!body.includes('data-house'), path);
+    assert.ok(!body.includes('house-bar'), path);
   }
 });
 

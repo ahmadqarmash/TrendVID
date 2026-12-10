@@ -194,6 +194,30 @@ export const HOUSE_AD = {
       cta: { ar: 'ابدأ بدون بطاقة ائتمانية', en: 'Start free, no card' },
     },
   ],
+  /**
+   * Sticky bottom bar. One fixed message, drawn in TrendVid's own chrome, on every page that is
+   * allowed to carry a promotion - so it reads as part of the site rather than as a pasted-in ad.
+   *
+   * It is pinned to one creative rather than rotated: a bar that changes under the reader on every
+   * click looks broken, and "fixed, like part of the site" is the whole point. The card inside the
+   * page skips this creative so the same pitch is never shown twice on one screen.
+   *
+   * Dismissible, and the dismissal is remembered - a bar a reader has already closed and that
+   * comes back on the next page is the behaviour Google calls an intrusive interstitial.
+   */
+  bar: {
+    enabled: true,
+    /** Which creative the bar speaks with. Must be an id in `creatives`. */
+    creative: 'cv-ats',
+    /** Bar copy is its own: a card has two lines to work with, a bar has one. */
+    text: {
+      ar: 'سيرة ذاتية ATS مجانية — بالعربي والإنجليزي والألماني',
+      en: 'A free ATS CV — in Arabic, English and German',
+    },
+    cta: { ar: 'أنشئ سيرتك', en: 'Build your CV' },
+    /** Days a dismissal is remembered. */
+    dismissDays: 14,
+  },
 };
 
 export const ANALYTICS = {
@@ -398,7 +422,7 @@ function slotHash(slot) {
  * card is stable per page but varies across the site. Text still holding a REPLACE_WITH marker counts as unconfigured, so
  * a half-written creative never reaches a reader.
  */
-export function houseAdUnit(lang, slot = '') {
+export function houseAdUnit(lang, slot = '', { only = '', exclude = [] } = {}) {
   const h = HOUSE_AD;
   if (!h.enabled || isPlaceholderUrl(h.url) || !/^https:\/\//.test(h.url)) return null;
   const all = Array.isArray(h.creatives) ? h.creatives : [];
@@ -408,20 +432,55 @@ export function houseAdUnit(lang, slot = '') {
     return parts.every((p) => p && !isPlaceholderUrl(p));
   });
   if (!complete.length) return null;
-  const targeted = slot ? complete.find((c) => Array.isArray(c.fits) && c.fits.includes(slot)) : null;
+  if (only) {
+    const pinned = complete.find((c) => c.id === only);
+    return pinned ? dressed(h, lang, pinned) : null;
+  }
+  const usable = complete.filter((c) => !exclude.includes(c.id));
+  if (!usable.length) return null;
+  const targeted = slot ? usable.find((c) => Array.isArray(c.fits) && c.fits.includes(slot)) : null;
   const pool = [];
-  for (const c of complete) {
+  for (const c of usable) {
     for (let i = Math.max(1, Math.round(Number(c.weight) || 1)); i > 0; i -= 1) pool.push(c);
   }
   const chosen = targeted || pool[slotHash(slot) % pool.length];
+  return dressed(h, lang, chosen);
+}
+
+/** A creative plus the shared brand furniture, in one language. */
+function dressed(h, lang, creative) {
+  const pick = (field) => String(field?.[lang] || field?.en || '');
   return {
-    id: chosen.id,
+    id: creative.id,
     url: h.url,
     badge: pick(h.badge),
     brand: pick(h.brand),
     mono: pick(h.mono).slice(0, 1),
-    title: pick(chosen.title),
-    pitch: pick(chosen.pitch),
-    cta: pick(chosen.cta),
+    title: pick(creative.title),
+    pitch: pick(creative.pitch),
+    cta: pick(creative.cta),
   };
+}
+
+/**
+ * The sticky bottom bar's unit, or null when it is off or misconfigured.
+ * Its creative must exist and be complete, so a typo in `bar.creative` hides the bar rather than
+ * rendering a blank strip across every page.
+ */
+export function houseBarUnit(lang) {
+  const bar = HOUSE_AD.bar;
+  if (!bar?.enabled) return null;
+  const base = houseAdUnit(lang, '', { only: bar.creative });
+  if (!base) return null;
+  const pick = (field) => String(field?.[lang] || field?.en || '');
+  const text = pick(bar.text);
+  const cta = pick(bar.cta);
+  if (!text || !cta || isPlaceholderUrl(text) || isPlaceholderUrl(cta)) return null;
+  const days = Number(bar.dismissDays);
+  return { ...base, text, cta, dismissDays: Number.isFinite(days) && days > 0 ? days : 14 };
+}
+
+/** The creative the bar has taken, so the in-page card can avoid repeating it. */
+export function houseBarCreativeId(lang = 'en') {
+  return houseBarUnit(lang)?.id || null;
 }
