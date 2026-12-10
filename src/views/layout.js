@@ -8,14 +8,14 @@
  * Both ad networks (AdSense and Adsterra) obey this rule.
  * tests/policy.test.mjs fails the build if a trending page ever renders an ad or affiliate link.
  */
-import { ADS, ANALYTICS, COUNTRIES, SITE, adsterraBanner, adsterraNativeUnit, liveAffiliates } from '../config.js';
+import { ADS, ANALYTICS, COUNTRIES, SITE, adsterraBanner, adsterraNativeUnit, houseAdUnit, liveAffiliates } from '../config.js';
 import { dirFor, translator } from '../i18n.js';
 import { html, jsonLd, raw } from '../lib/html.js';
 import { truncate } from '../lib/format.js';
 import { TOOLS } from '../tools.js';
 import { icon, logoMark } from './icons.js';
 
-export const ASSET_VERSION = '4.2.0';
+export const ASSET_VERSION = '4.3.0';
 
 /** "/ar/tools/title-checker/" from ('ar', 'tools', 'title-checker'). */
 export function pathFor(lang, ...segments) {
@@ -75,6 +75,31 @@ export function adsterraNative(lang) {
       <span class="ad-label">${t('adLabel')}</span>
       ${raw(`<script async data-cfasync="false" src="${unit.src}"></script>`)}
       <div id="${unit.containerId}"></div>
+    </aside>`;
+}
+
+/**
+ * House ad for the owner's other site. A promotion like any other, so it renders only on pages
+ * declared `ads: true` - never where YouTube data is shown (Developer Policies III.G.1.d).
+ *
+ * Labelled, and marked rel="noopener": it is the owner's own property, not a paid placement, so
+ * it is not "sponsored" - but it is clearly set apart from editorial content so no reader mistakes
+ * it for a recommendation the guide earned.
+ */
+export function houseAd(lang, { slot = '', variant = '' } = {}) {
+  const unit = houseAdUnit(lang, slot);
+  if (!unit) return '';
+  return html`
+    <aside class="house-ad${variant ? ` house-${variant}` : ''}" aria-label="${unit.badge}">
+      <span class="ad-label">${unit.badge}${unit.brand ? ` · ${unit.brand}` : ''}</span>
+      <a class="house-card" href="${unit.url}" rel="noopener" target="_blank" data-house="${unit.id}">
+        ${unit.mono ? html`<span class="house-mono" aria-hidden="true">${unit.mono}</span>` : ''}
+        <span class="house-copy">
+          <strong>${unit.title}</strong>
+          <span>${unit.pitch}</span>
+        </span>
+        <span class="house-go">${unit.cta} ${icon('external', { size: 16 })}</span>
+      </a>
     </aside>`;
 }
 

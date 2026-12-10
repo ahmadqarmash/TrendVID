@@ -90,6 +90,11 @@ document.querySelectorAll('ins.adsbygoogle').forEach(() => {
 /* ------------------------------------------------------ conversion events */
 document.addEventListener('click', (event) => {
   if (typeof window.gtag !== 'function') return;
+  const house = event.target.closest?.('a[data-house]');
+  if (house) {
+    window.gtag('event', 'house_ad_click', { creative: house.dataset.house, page_path: location.pathname });
+    return;
+  }
   const affiliate = event.target.closest?.('a[data-affiliate]');
   if (affiliate) {
     window.gtag('event', 'affiliate_click', { program: affiliate.dataset.affiliate, page_path: location.pathname });

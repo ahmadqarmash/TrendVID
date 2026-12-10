@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ADSTERRA, AFFILIATES } from '../src/config.js';
+import { ADSTERRA, AFFILIATES, HOUSE_AD } from '../src/config.js';
 import { TOOLS } from '../src/tools.js';
 import { fakeYouTube, get, memoryKV } from './helpers.mjs';
 
@@ -15,6 +15,11 @@ const AFFILIATE_HOST = 'partner.example.org';
 
 // Adsterra is configured for real, so these guards run against exactly what ships. The host is
 // read from config rather than hard-coded: Adsterra rotates its loader domain.
+// The house ad is configured for real as well, so every guard below runs against exactly what
+// ships. Its host comes from config rather than a literal, so pointing the card at a different
+// site can never quietly disarm the trending-page guard.
+const HOUSE_HOST = new URL(HOUSE_AD.url).host;
+
 const ADSTERRA_HOST = new URL(ADSTERRA.banner.src).host;
 const ADSTERRA_NATIVE_HOST = new URL(ADSTERRA.native.src).host;
 
@@ -31,6 +36,9 @@ test('trending pages (YouTube data) never render ads or affiliate links', async 
     assert.ok(!body.includes(ADSTERRA_HOST), `${path} contains an Adsterra banner`);
     assert.ok(!body.includes('atOptions'), `${path} contains an Adsterra banner`);
     assert.ok(!body.includes(ADSTERRA_NATIVE_HOST), `${path} contains an Adsterra native unit`);
+    // A house ad is a promotion, which III.G.1.d bans here just as it bans a paid ad.
+    assert.ok(!body.includes(HOUSE_HOST), `${path} promotes the owner's other site`);
+    assert.ok(!body.includes('data-house'), `${path} promotes the owner's other site`);
     assert.ok(!body.includes(AFFILIATE_HOST), `${path} contains an affiliate link`);
     assert.ok(!body.includes('data-affiliate'), `${path} contains an affiliate block`);
   }
@@ -91,6 +99,54 @@ test('a bad or half-pasted Adsterra value renders nothing instead of raw markup'
   assert.ok(!body.includes('evil.example'));
 });
 
+test('the house ad appears on ad pages, labelled and not passed off as editorial', async () => {
+  for (const path of AD_PATHS) {
+    const { body } = await get(path);
+    assert.ok(body.includes(HOUSE_AD.url), path);
+    assert.match(body, /data-house="[a-z-]+"/, path);
+  }
+  const { body } = await get('/en/tools/title-checker/');
+  assert.match(body, /<aside class="house-ad"[^>]*>\s*<span class="ad-label">Our other site · Khetabi<\/span>/);
+  assert.match(body, /rel="noopener"/);
+});
+
+test('every house-ad creative is complete in both languages and free of placeholders', () => {
+  assert.ok(HOUSE_AD.creatives.length > 1, 'write more than one creative so the card can vary');
+  const ids = HOUSE_AD.creatives.map((c) => c.id);
+  assert.equal(new Set(ids).size, ids.length, 'creative ids must be unique - GA4 groups clicks by them');
+  for (const c of HOUSE_AD.creatives) {
+    assert.match(c.id, /^[a-z][a-z-]*$/, `creative id ${c.id} must be a plain slug`);
+    for (const lang of ['ar', 'en']) {
+      for (const field of ['title', 'pitch', 'cta']) {
+        const text = c[field]?.[lang];
+        assert.ok(text, `creative ${c.id} is missing ${field}.${lang}`);
+        assert.ok(!/REPLACE_WITH/.test(text), `creative ${c.id} still holds a placeholder`);
+      }
+    }
+    assert.ok(c.title.ar.length <= 44, `creative ${c.id} headline is too long for the card`);
+    assert.ok(c.title.en.length <= 44, `creative ${c.id} headline is too long for the card`);
+  }
+});
+
+test('creatives are targeted where they fit and stay stable per page', async () => {
+  const creativeOn = async (path) => (await get(path)).body.match(/data-house="([a-z-]+)"/)?.[1];
+  assert.equal(await creativeOn('/ar/tools/'), 'quote');
+  assert.equal(await creativeOn('/en/about/'), 'cv');
+  assert.equal(await creativeOn('/ar/tools/title-checker/'), 'cv');
+  assert.equal(await creativeOn('/ar/tools/thumbnail-checker/'), 'arabic-first');
+  // Same page twice must serve the same card, or a cached page and a fresh one would disagree.
+  assert.equal(await creativeOn('/en/tools/'), await creativeOn('/en/tools/'));
+});
+
+test('a half-filled creative is skipped rather than rendered broken', async () => {
+  const saved = HOUSE_AD.creatives.map((c) => c.pitch);
+  for (const c of HOUSE_AD.creatives) c.pitch = { ar: 'REPLACE_WITH_PITCH_AR', en: 'REPLACE_WITH_PITCH_EN' };
+  const { body } = await get('/en/tools/title-checker/');
+  HOUSE_AD.creatives.forEach((c, i) => { c.pitch = saved[i]; });
+  assert.ok(!body.includes('data-house'));
+  assert.ok(!body.includes('REPLACE_WITH'));
+});
+
 test('Adsterra loaders are https and on the host the dashboard gave us', async () => {
   for (const src of [ADSTERRA.banner.src, ADSTERRA.native.src]) {
     assert.match(src, /^https:\/\//, src);
@@ -112,6 +168,7 @@ test('privacy, terms and contact pages carry no ads', async () => {
     assert.ok(!body.includes('adsbygoogle'), path);
     assert.ok(!body.includes('atOptions'), path);
     assert.ok(!body.includes(ADSTERRA_NATIVE_HOST), path);
+    assert.ok(!body.includes('data-house'), path);
   }
 });
 

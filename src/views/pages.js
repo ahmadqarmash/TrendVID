@@ -10,7 +10,7 @@ import { formatCompact, formatDate, formatRelative } from '../lib/format.js';
 import { TOOLS } from '../tools.js';
 import { PAGES, UPDATED } from '../content/static-pages.js';
 import { CATEGORY_ICONS, icon } from './icons.js';
-import { absoluteUrl, adSlot, adsterraNative, adsterraSlot, affiliateBox, breadcrumbs, pathFor } from './layout.js';
+import { absoluteUrl, adSlot, adsterraNative, adsterraSlot, affiliateBox, breadcrumbs, houseAd, pathFor } from './layout.js';
 
 const both = (...segments) => ({ ar: pathFor('ar', ...segments), en: pathFor('en', ...segments) });
 const ARAB_COUNT = 15; // COUNTRIES lists the Arab markets first
@@ -379,6 +379,7 @@ export function toolsIndexPage(lang, { siteUrl }) {
         ${adSlot(lang)}
         ${affiliateBox(lang)}
         ${adsterraNative(lang)}
+        ${houseAd(lang, { slot: 'tools' })}
       </div>`,
   };
 }
@@ -445,6 +446,7 @@ export function toolPage(lang, tool, { siteUrl }) {
             ${faq.map(([q, a]) => html`<details><summary>${q}${icon('chevron', { size: 18 })}</summary><div class="faq-a"><p>${raw(a)}</p></div></details>`)}
           </section>
           ${adsterraNative(lang)}
+          ${houseAd(lang, { slot: tool.slug })}
         </div>
         <aside class="tool-side">
           ${affiliateBox(lang, tool.slug)}
@@ -485,7 +487,7 @@ export function guidesIndexPage(lang, { siteUrl }) {
       })}
       <div class="wrap">
         ${guides.length
-          ? html`<ul class="guide-grid">${guides.map((g) => guideCard(lang, g))}</ul>${adSlot(lang)}${adsterraSlot(lang)}`
+          ? html`<ul class="guide-grid">${guides.map((g) => guideCard(lang, g))}</ul>${adSlot(lang)}${adsterraSlot(lang)}${houseAd(lang, { slot: 'guides' })}`
           : html`
             <div class="empty-hero" data-reveal>
               <span class="hero-icon">${icon('book', { size: 30 })}</span>
@@ -562,6 +564,7 @@ export function guidePage(lang, guide, { siteUrl }) {
             <ul class="guide-grid">${related.map((g) => guideCard(lang, g))}</ul>
           </section>` : ''}
         ${adsterraNative(lang)}
+        ${houseAd(lang, { slot: `guide:${guide.slug}` })}
       </div>`,
   };
 }
@@ -595,6 +598,7 @@ export function staticPage(lang, key, { siteUrl }) {
         </article>
         ${key === 'about' ? adSlot(lang) : ''}
         ${key === 'about' ? adsterraNative(lang) : ''}
+        ${key === 'about' ? houseAd(lang, { slot: 'about' }) : ''}
       </div>`,
   };
 }

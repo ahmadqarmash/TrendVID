@@ -46,8 +46,8 @@ export const ADSTERRA = {
   enabled: true,
   /**
    * Direct Banner, unit "300x250_1" (32768397). One 300x250 unit serves every placement on
-   * purpose: the size fits a 360px phone and a desktop sidebar alike, so no impression is ever
-   * requested for an ad nobody can see (Adsterra counts that as invalid traffic).
+   * purpose: the size fits a 360px phone and a desktop sidebar alike, so one creative covers every
+   * placement without a second unit to keep in sync.
    */
   banner: {
     key: '3b08d5a0fe6852fa70654bbe31642dac',
@@ -62,6 +62,95 @@ export const ADSTERRA = {
   },
 };
 
+/**
+ * House ad: cards promoting the owner's other site, Khetabi (khetabi.com - Arabic official
+ * letters and ATS-ready CVs), drawn in TrendVid's own styling.
+ *
+ * It is a promotion, so YouTube API Services Developer Policy III.G.1.d applies to it exactly as
+ * it does to AdSense and Adsterra: it must never render on a page that shows YouTube data. It
+ * therefore rides the same `ads: true` flag, and tests/policy.test.mjs fails the build if it ever
+ * reaches the home page or a trending page. That guard protects the YouTube API key itself - lose
+ * that and the whole site stops, not just the ad.
+ *
+ * Nothing renders until `url` is a real https:// address and a creative is complete, so this is
+ * safe to ship unconfigured or half-written.
+ */
+export const HOUSE_AD = {
+  enabled: true,
+  /** The other site. Must be https://. */
+  url: 'https://khetabi.com/',
+  brand: { ar: 'خِطَابِي', en: 'Khetabi' },
+  /** One letter, drawn as the card's monogram tile. */
+  mono: { ar: 'خ', en: 'K' },
+  /** Small label above the card, so readers can tell it apart from editorial content. */
+  badge: { ar: 'موقعنا الآخر', en: 'Our other site' },
+  /**
+   * Ad creatives. Several are written so a reader moving through the site does not meet the same
+   * card twice, and so GA4 can show which angle actually earns clicks.
+   *
+   * `fits` lists the page slots a creative is written for (a tool slug, 'tools', 'guides',
+   * 'about', or 'guide:<slug>'). On any other page the creative is chosen by a stable hash of the
+   * slot: stable, so one page always serves one card - cacheable, and clicks attribute to a
+   * creative instead of averaging across all of them.
+   *
+   * Every claim here is one khetabi.com makes about itself: a free tier with no credit card,
+   * Word/PDF export, 31 letter templates, ATS scoring, Arabic-first wording. Prices are left out
+   * on purpose - the site quotes different figures on its Arabic and English pages, and a stale
+   * price in an ad is worse than no price at all.
+   */
+  creatives: [
+    {
+      id: 'quote',
+      fits: ['tools', 'earnings-calculator'],
+      title: { ar: 'وصلتك رعاية؟ ابعث عرض سعر رسمي', en: 'Got a sponsorship? Send a real quote' },
+      pitch: {
+        ar: 'خِطَابِي يجهّز عروض الأسعار ومذكّرات التفاهم بصياغة عربية رسمية، وتصدّرها PDF أو Word.',
+        en: 'Khetabi writes quotations and agreements in Arabic or English, exported to PDF or Word.',
+      },
+      cta: { ar: 'جرّبه مجانًا', en: 'Try it free' },
+    },
+    {
+      id: 'cv',
+      fits: ['about', 'title-checker'],
+      title: { ar: 'سيرة ذاتية تعدّي فلاتر التوظيف', en: 'A CV the screening software can read' },
+      pitch: {
+        ar: 'قوالب ATS مجانية بالعربي والإنجليزي، مع تقييم فوري لسيرتك وأنت تكتبها.',
+        en: 'Free ATS-ready templates in Arabic and English, scored live as you type.',
+      },
+      cta: { ar: 'أنشئ سيرتك مجانًا', en: 'Build your CV free' },
+    },
+    {
+      id: 'fulltime',
+      fits: ['guides'],
+      title: { ar: 'ناوي تتفرّغ لقناتك؟', en: 'Going full-time on your channel?' },
+      pitch: {
+        ar: 'خطاب الاستقالة وشهادة الخبرة بصياغة رسمية سليمة، جاهزان خلال دقائق.',
+        en: 'Resignation letter and experience certificate, properly worded, ready in minutes.',
+      },
+      cta: { ar: 'جهّز خطابك', en: 'Write your letter' },
+    },
+    {
+      id: 'letters',
+      fits: ['description-checker'],
+      title: { ar: '٣١ قالب خطاب رسمي جاهز', en: '31 ready-made official letters' },
+      pitch: {
+        ar: 'إجازة، استقالة، شهادة راتب، شهادة خبرة… املأ النموذج وحمّل الملف.',
+        en: 'Leave, resignation, salary and experience letters. Fill the form, download the file.',
+      },
+      cta: { ar: 'ابدأ بدون بطاقة ائتمانية', en: 'Start free, no card' },
+    },
+    {
+      id: 'arabic-first',
+      fits: ['thumbnail-checker'],
+      title: { ar: 'أوراقك الرسمية، مكتوبة كما يجب', en: 'Your official papers, done right' },
+      pitch: {
+        ar: 'خِطَابِي صُمّم للورقة العربية لا مترجمًا عنها: صياغة وتنسيق عربي صحيح.',
+        en: 'Arabic-first documents and CVs, with English versions when you need them.',
+      },
+      cta: { ar: 'زيارة خِطَابِي', en: 'Visit Khetabi' },
+    },
+  ],
+};
 export const ANALYTICS = {
   enabled: true,
   id: 'G-28Y2VHF39E',
@@ -248,4 +337,42 @@ export function adsterraNativeUnit() {
   if (isPlaceholderUrl(native.src) || !ADSTERRA_SRC_RE.test(native.src)) return null;
   if (isPlaceholderUrl(native.containerId) || !ADSTERRA_KEY_RE.test(native.containerId)) return null;
   return { ...native };
+}
+
+/** Stable, non-cryptographic hash - picks one creative for a slot and keeps picking the same one. */
+function slotHash(slot) {
+  let h = 2166136261;
+  for (const ch of String(slot)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return (h >>> 0);
+}
+
+/**
+ * One house-ad creative for this page, or null while the house ad is unconfigured.
+ * `slot` names the page ('tools', 'guides', 'about', a tool slug, 'guide:<slug>'); a creative
+ * written for that slot wins, otherwise the slot's hash picks one, so the card is stable per page
+ * but varies across the site. Text still holding a REPLACE_WITH marker counts as unconfigured, so
+ * a half-written creative never reaches a reader.
+ */
+export function houseAdUnit(lang, slot = '') {
+  const h = HOUSE_AD;
+  if (!h.enabled || isPlaceholderUrl(h.url) || !/^https:\/\//.test(h.url)) return null;
+  const all = Array.isArray(h.creatives) ? h.creatives : [];
+  const pick = (field) => String(field?.[lang] || field?.en || '');
+  const complete = all.filter((c) => {
+    const parts = [pick(c.title), pick(c.pitch), pick(c.cta)];
+    return parts.every((p) => p && !isPlaceholderUrl(p));
+  });
+  if (!complete.length) return null;
+  const targeted = slot ? complete.find((c) => Array.isArray(c.fits) && c.fits.includes(slot)) : null;
+  const chosen = targeted || complete[slotHash(slot) % complete.length];
+  return {
+    id: chosen.id,
+    url: h.url,
+    badge: pick(h.badge),
+    brand: pick(h.brand),
+    mono: pick(h.mono).slice(0, 1),
+    title: pick(chosen.title),
+    pitch: pick(chosen.pitch),
+    cta: pick(chosen.cta),
+  };
 }
